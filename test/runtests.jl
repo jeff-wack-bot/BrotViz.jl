@@ -1,6 +1,8 @@
 using BrotViz
 using Test
 using Mandelbrot: parameter, orbit, double, BinaryExpansion
+using Mandelbrot: locate
+import Mandelbrot
 
 using BrotViz: EscapeTimeProblem, escapetime, escape, triangulable, halton,
                banddisagreement, rawdisagreement
@@ -665,5 +667,44 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
                 @test BrotViz.assignbinary((n, z)) == 1 - Int(digits[n])
             end
         end
+    end
+
+    @testset "certificates" begin
+        # the multiplier-map picture: the main cardioid, the period-2 disk, the exterior, and
+        # near the 1/2 root (multiplier ≈ -1) the attracting fixed point, not a "period 2" cycle
+        img = hyperbolicimage(-0.5 + 0.0im, 1.5; resolution = (5, 5), maxiter = 2000)
+        @test size(img.period) == (5, 5)
+        @test BrotViz._hyperbolicpixel(0.0im, 2000, 64)[2:3] == (1, 0.0im)
+        @test BrotViz._hyperbolicpixel(-1.0 + 0.0im, 2000, 64)[2] == 2
+        @test BrotViz._hyperbolicpixel(1.0 + 0.0im, 2000, 64)[1] > 0
+        n, p, ρ = BrotViz._hyperbolicpixel(-0.7449 + 0.002im, 2000, 64)
+        @test p == 1 && abs(ρ) < 1
+
+        # Koebe disks: at the center the error bound is tiny and the disk is inside the
+        # component; away from the center the error disk still contains the center
+        L = locate(1 // 7; digits = 30)
+        k0 = koebedisk(L.c, 3)
+        @test k0.ok && k0.err < 1e-30 && k0.inradius > 0.01      # 128 bits by default
+        k = koebedisk(L.c, 3, 0.7 * cispi(0.3))
+        @test k.ok && abs(ComplexF64(k.c) - ComplexF64(L.c)) <= k.err
+        cover = koebecover(L.c, 3; radii = (0, 0.5), nangles = 4)
+        @test length(cover) == 5 && all(x -> x.result.ok, cover)
+
+        # the Koebe chain ends at the center of the component
+        res = koebechain(ComplexF64(k.c))
+        @test res.ok && res.period == 3 && length(res.chain) >= 2
+        @test abs(ComplexF64(res.chain[end].c) - ComplexF64(L.c)) < 1e-12
+
+        # parameter rays from Mandelbrot.ParameterRay land where locate says
+        pts, precs = parameterraypoints(1 // 6; levels = 60)
+        @test abs(pts[end] - 1im) < 1e-3 && all(>=(128), precs)
+
+        # the centers of the truncations of the period-doubling cascade
+        F = Mandelbrot.InfiniteAngledInternalAddress(k -> (2^(k - 1), 1 // 2))
+        Ls = addresslimit(F; terms = 4)
+        @test [L.period for L in Ls] == [2, 4, 8]
+        @test issorted(real.(ComplexF64.(getfield.(Ls, :c))); rev = true)
+
+        @test BrotViz._hardwrap("abcdéfghij\nxy", 4) == "abcd\néfgh\nij\nxy"
     end
 end

@@ -3,6 +3,7 @@ module BrotViz
 using Mandelbrot
 using Makie
 using ColorSchemes, Colors
+using Printf
 
 include("renderfractal.jl")
 include("samples.jl")
@@ -21,6 +22,7 @@ include("reconstruction.jl")
 include("voronoibrot.jl")
 include("meshbrot.jl")
 include("refine.jl")
+include("certificates.jl")
 
 export TreeLayout, generation_layout, reingold_tilford_layout,
        embeddedtreeplot, embeddedtreeplot!,
@@ -43,6 +45,12 @@ export TreeLayout, generation_layout, reingold_tilford_layout,
        resolve_all!, sprinkle!, sprinkle_disc!, npending, nresolved,
        VoronoiBrot, voronoibrotplot, voronoibrotplot!, commit!,
        refine!, banddisagreement, rawdisagreement,
-       smoothcount, MeshBrot, meshbrotplot, meshbrotplot!, detach!
+       smoothcount, MeshBrot, meshbrotplot, meshbrotplot!, detach!,
+       HyperbolicImage, hyperbolicimage, hyperbolicplot, hyperbolicplot!,
+       koebedisk, koebecover, koebediskplot!, koebecoverplot,
+       koebechain, koebechainplot, koebechainplot!,
+       certificateplot!, locationplot, certificatezoom, trappingdiskplot,
+       parameterraypoints, parameterrayplot!, identifyplot,
+       orbitportraitplot, orbitportraitplot!, addresslimit, addresslimitplot
 
 end

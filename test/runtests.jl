@@ -1,6 +1,7 @@
 using BrotViz
 using Test
 using Mandelbrot: parameter, orbit, double, BinaryExpansion
+import Mandelbrot
 
 using BrotViz: EscapeTimeProblem, escapetime, escape, triangulable, halton,
                banddisagreement, rawdisagreement
@@ -664,6 +665,16 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
                 n, z = escapetime(EscapeTimeProblem(c, z -> z * z + c, escape(R^2), 500))
                 @test BrotViz.assignbinary((n, z)) == 1 - Int(digits[n])
             end
+        end
+    end
+
+    @testset "tree node classes" begin
+        # every vertex gets a class: the critical point is :sn, the others start with A or B
+        for θ in (1 // 7, 19 // 127, 3 // 15)
+            H = Mandelbrot.OrientedHubbardTree(θ)
+            classes = BrotViz.classify_nodes(collect(keys(H.adj)), H)
+            @test !any(isnothing, classes)
+            @test count(==(:sn), classes) == 1
         end
     end
 end

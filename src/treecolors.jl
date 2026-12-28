@@ -10,14 +10,14 @@ const DEFAULT_TREE_COLORSCHEME = Dict(
 
 function classify_node(node, htree::OrientedHubbardTree)
     firstchar = node.items[1]
-    if firstchar == Mandelbrot.KneadingSymbol{3}("*")
+    if firstchar == Mandelbrot.KneadingSymbol{2}(0)
         return :sn
-    elseif firstchar == Mandelbrot.KneadingSymbol{3}("A")
+    elseif firstchar == Mandelbrot.KneadingSymbol{2}(1)
         oz = htree.onezero[node]
         oz == Mandelbrot.Digit{2}(0) && return :a0
         oz === nothing && return :an
         oz == Mandelbrot.Digit{2}(1) && return :a1
-    elseif firstchar == Mandelbrot.KneadingSymbol{3}("B")
+    elseif firstchar == Mandelbrot.KneadingSymbol{2}(2)
         oz = htree.onezero[node]
         oz == Mandelbrot.Digit{2}(0) && return :b0
         oz === nothing && return :bn

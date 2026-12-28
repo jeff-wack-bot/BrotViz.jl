@@ -677,4 +677,38 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
             @test count(==(:sn), classes) == 1
         end
     end
+
+    @testset "kneading sequences of fractions" begin
+        spokes(q, degree) = BrotViz._fractionspokes(q, degree, 15, 0.05)
+        ringcount(θ, degree) = min(length(orbit(x -> degree * x % 1, θ).items), 15)
+
+        for degree in (2, 3, 4), q in (1, 7, 12, 31)
+            polygons, symbols = spokes(q, degree)
+            @test length(polygons) == length(symbols) == sum(ringcount(p // q, degree) for p in 0:(q - 1))
+            # the rings of p/q, in order, spell the kneading sequence of p/q
+            k = 0
+            for p in 0:(q - 1)
+                K = Mandelbrot.KneadingSequence{degree}(p // q)
+                for j in 1:ringcount(p // q, degree)
+                    k += 1
+                    @test symbols[k] == K[j]
+                end
+            end
+        end
+
+        # The innermost ring is A, the arc containing the angle, except at the angles j/(d-1),
+        # which lie on a cut and are stars: 0 and 1/2 in degree 3.
+        _, symbols = spokes(12, 3)
+        firstrings = symbols[cumsum([1; [ringcount(p // 12, 3) for p in 0:10]])]
+        @test [s.value for s in firstrings] == [p in (0, 6) ? 0 : 1 for p in 0:11]
+
+        # 1/4 → 1/2 → 0: angle 0 is not a cut point, so the last ring is B, not a star (the
+        # Python version put a star there).
+        _, symbols = spokes(4, 2)
+        @test [s.value for s in symbols[2:4]] == [1, 1, 2]
+
+        fig, ax = kneadingfractionplot(12; degree=3)
+        @test fig isa BrotViz.Figure
+        @test_throws ArgumentError kneadingfractionplot(0)
+    end
 end

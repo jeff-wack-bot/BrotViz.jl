@@ -300,3 +300,146 @@ function kneadingsymbols(theta, depth::Integer; degree::Integer=2)
     end
     return out
 end
+
+# ============================================================================
+# Kneading sequences of the fractions with one denominator
+# ============================================================================
+#
+# A port of `kneading.py` from the 2022 Python version of this project (issue
+# #3). For a denominator q, each fraction p/q is drawn as a spoke of angular
+# width 1/q centred on p/q. Ring j of the spoke (between radii j-1 and j) is
+# coloured by the j-th symbol of the kneading sequence of p/q, for j up to the
+# number of distinct angles in the orbit of p/q under t ↦ degree·t, so a spoke
+# ends where its orbit closes up. Animating over q gives the old gifs.
+#
+# The symbols are Mandelbrot's `KneadingSequence{degree}`: the critical
+# partition is cut at the preimages (θ+j)/degree of θ, the arc containing θ is
+# A (Kaffl's convention) and a point on a cut is a star. For degree 2 this is
+# the labelling the Python code used; for higher degrees the Python code
+# called the arc (θ/degree, (θ+1)/degree) A instead, so its letters are a
+# rotation of these. The Python code also gave the two stars of degree 2
+# different colours; Mandelbrot has a single star symbol.
+
+# The annular sector between angles φ0 < φ1 (radians, counterclockwise from
+# the positive x-axis) and radii r0 < r1, as a polygon in the plane.
+function _annularsector(φ0, φ1, r0, r1, arcstep)
+    nseg = max(2, ceil(Int, (φ1 - φ0) / arcstep) + 1)
+    φs = range(φ0, φ1; length=nseg)
+    outer = [Point2f(r1 * cos(φ), r1 * sin(φ)) for φ in φs]
+    inner = [Point2f(r0 * cos(φ), r0 * sin(φ)) for φ in reverse(φs)]
+    return vcat(outer, inner)
+end
+
+# The rings of the spokes of all fractions p/q: for each, the polygon and the
+# kneading symbol it shows.
+#
+# Neighbouring sectors overlap by `overlap` (in units of the ring width) radially
+# and by the same arc length at the outer radius angularly, so that no two
+# polygons share an edge exactly: shared edges are antialiased against the
+# background and show as thin white seams. The angular overlap is capped at a
+# quarter of the spoke width, so that the thin spokes near the centre do not
+# cover each other.
+function _fractionspokes(denominator::Integer, degree::Integer, maxrings::Integer, arcstep,
+        overlap::Real=0.0)
+    denominator >= 1 || throw(ArgumentError("denominator must be at least 1, got $denominator"))
+    degree >= 2 || throw(ArgumentError("degree must be at least 2, got $degree"))
+    polygons = Vector{Point2f}[]
+    symbols = Mandelbrot.KneadingSymbol{degree}[]
+    width = 2π / denominator
+    for p in 0:(denominator - 1)
+        theta = p // denominator
+        K = KneadingSequence{degree}(theta)
+        rings = min(length(orbit(x -> degree * x % 1, theta).items), maxrings)
+        for j in 1:rings
+            δ = min(overlap / j, width / 4)
+            push!(polygons, _annularsector(width * (p - 0.5) - δ, width * (p + 0.5) + δ,
+                max(j - 1 - overlap, 0), j + overlap, arcstep))
+            push!(symbols, K[j])
+        end
+    end
+    return polygons, symbols
+end
+
+"""
+    kneadingfractionplot!(ax, denominator; degree=2, maxrings=15, colors=nothing,
+                          starcolor=:black, overlap=0.03, arcstep=0.05)
+
+Draw the kneading sequences of the fractions `p/denominator`, `p = 0, …, denominator-1`, into an
+existing `Axis`.
+
+Each fraction is a spoke of angular width `1/denominator` centred on its angle. Ring `j` of the
+spoke, between radii `j-1` and `j`, is coloured by the `j`-th symbol of
+`KneadingSequence{degree}(p//denominator)`. A spoke has one ring per distinct angle in the orbit
+of `p/denominator` under multiplication by `degree`, at most `maxrings`. The innermost ring is
+`A`, the arc containing the angle itself, except at the angles `j/(degree-1)`: those are fixed
+by multiplication by `degree`, so they lie on a cut of their own partition and are stars.
+
+`colors` has one entry per letter `A, B, …`; it defaults to the palette of
+[`kneadingwedgeplot!`](@ref). Stars are drawn in `starcolor`. Neighbouring sectors overlap by
+`overlap` ring widths, which hides the antialiasing seams between them; set it to 0 for exact
+sectors.
+
+See also [`kneadingfractionplot`](@ref), [`kneadingfractionanimation`](@ref).
+"""
+function kneadingfractionplot!(ax, denominator::Integer; degree::Integer=2, maxrings::Integer=15,
+        colors=nothing, starcolor=:black, overlap::Real=0.03, arcstep::Real=0.05)
+    polygons, symbols = _fractionspokes(denominator, degree, maxrings, arcstep, overlap)
+    letters = _wedgecolors(degree, colors)
+    star = Makie.to_color(starcolor)
+    fill = [s.value == 0 ? star : letters[s.value] for s in symbols]
+    poly!(ax, polygons; color=fill, strokewidth=0)
+    return ax
+end
+
+function _fractionaxis(position, maxrings)
+    ax = Axis(position; aspect=DataAspect())
+    hidedecorations!(ax)
+    hidespines!(ax)
+    r = 1.02 * maxrings
+    limits!(ax, -r, r, -r, r)
+    return ax
+end
+
+"""
+    kneadingfractionplot(denominator; size=(600, 600), kwargs...)
+
+[`kneadingfractionplot!`](@ref) in a new `Figure`. Returns `(fig, ax)`.
+
+```julia
+fig, ax = kneadingfractionplot(101)
+fig, ax = kneadingfractionplot(101; degree=3)
+```
+"""
+function kneadingfractionplot(denominator::Integer; size=(600, 600), maxrings::Integer=15, kwargs...)
+    fig = Figure(size=size)
+    ax = _fractionaxis(fig[1, 1], maxrings)
+    kneadingfractionplot!(ax, denominator; maxrings=maxrings, kwargs...)
+    return fig, ax
+end
+
+"""
+    kneadingfractionanimation(filename, denominators=1:310; framerate=10, boomerang=true,
+                              size=(600, 600), kwargs...)
+
+Record [`kneadingfractionplot`](@ref) for each denominator in `denominators` to `filename`
+(a `.gif`, `.mp4`, … as supported by `Makie.record`; needs a backend such as CairoMakie).
+With `boomerang`, the denominators are played forwards and then backwards, as the old Python
+gifs did. The other keyword arguments go to [`kneadingfractionplot!`](@ref). Returns `filename`.
+
+```julia
+using CairoMakie
+kneadingfractionanimation("kneading.gif")                    # degree 2, 1/1 to 1/310
+kneadingfractionanimation("kneading3.gif", 1:200; degree=3)
+```
+"""
+function kneadingfractionanimation(filename, denominators=1:310; framerate::Integer=10,
+        boomerang::Bool=true, size=(600, 600), maxrings::Integer=15, kwargs...)
+    frames = boomerang ? vcat(collect(denominators), reverse(collect(denominators))) : collect(denominators)
+    fig = Figure(size=size)
+    ax = _fractionaxis(fig[1, 1], maxrings)
+    record(fig, filename, frames; framerate=framerate) do q
+        empty!(ax)
+        kneadingfractionplot!(ax, q; maxrings=maxrings, kwargs...)
+    end
+    return filename
+end

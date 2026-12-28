@@ -13,3 +13,8 @@ kneadingfractionanimation(joinpath(outdir, "kneading_degree2_1to310.gif"), 1:310
 # the higher degree versions (kneading.py had `degree = 4`)
 kneadingfractionanimation(joinpath(outdir, "kneading_degree3_1to200.gif"), 1:200; degree=3, size=(1000, 1000))
 kneadingfractionanimation(joinpath(outdir, "kneading_degree4_1to200.gif"), 1:200; degree=4, size=(1000, 1000))
+
+# Uncapped: every spoke in full, radius = the longest orbit among all the denominators
+kneadingfractionanimation(joinpath(outdir, "kneading_degree2_1to310_full.gif"), 1:310; maxrings=nothing, size=(1000, 1000))
+kneadingfractionanimation(joinpath(outdir, "kneading_degree3_1to200_full.gif"), 1:200; degree=3, maxrings=nothing, size=(1000, 1000))
+kneadingfractionanimation(joinpath(outdir, "kneading_degree4_1to200_full.gif"), 1:200; degree=4, maxrings=nothing, size=(1000, 1000))

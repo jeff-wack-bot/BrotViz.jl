@@ -339,7 +339,14 @@ end
 # background and show as thin white seams. The angular overlap is capped at a
 # quarter of the spoke width, so that the thin spokes near the centre do not
 # cover each other.
-function _fractionspokes(denominator::Integer, degree::Integer, maxrings::Integer, arcstep,
+# The number of distinct angles in the orbit of θ under t ↦ degree·t: preperiod plus period.
+_orbitlength(theta, degree) = length(orbit(x -> degree * x % 1, theta).items)
+
+# The longest orbit among the fractions with the given denominators.
+_longestorbit(denominators, degree) =
+    maximum(_orbitlength(p // q, degree) for q in denominators for p in 0:(q - 1))
+
+function _fractionspokes(denominator::Integer, degree::Integer, maxrings, arcstep,
         overlap::Real=0.0)
     denominator >= 1 || throw(ArgumentError("denominator must be at least 1, got $denominator"))
     degree >= 2 || throw(ArgumentError("degree must be at least 2, got $degree"))
@@ -349,7 +356,8 @@ function _fractionspokes(denominator::Integer, degree::Integer, maxrings::Intege
     for p in 0:(denominator - 1)
         theta = p // denominator
         K = KneadingSequence{degree}(theta)
-        rings = min(length(orbit(x -> degree * x % 1, theta).items), maxrings)
+        rings = _orbitlength(theta, degree)
+        maxrings === nothing || (rings = min(rings, maxrings))
         for j in 1:rings
             δ = min(overlap / j, width / 4)
             push!(polygons, _annularsector(width * (p - 0.5) - δ, width * (p + 0.5) + δ,
@@ -370,7 +378,8 @@ existing `Axis`.
 Each fraction is a spoke of angular width `1/denominator` centred on its angle. Ring `j` of the
 spoke, between radii `j-1` and `j`, is coloured by the `j`-th symbol of
 `KneadingSequence{degree}(p//denominator)`. A spoke has one ring per distinct angle in the orbit
-of `p/denominator` under multiplication by `degree`, at most `maxrings`. The innermost ring is
+of `p/denominator` under multiplication by `degree` (preperiod plus period), at most `maxrings`;
+with `maxrings = nothing` every spoke is drawn in full. The innermost ring is
 `A`, the arc containing the angle itself, except at the angles `j/(degree-1)`: those are fixed
 by multiplication by `degree`, so they lie on a cut of their own partition and are stars.
 
@@ -381,7 +390,8 @@ sectors.
 
 See also [`kneadingfractionplot`](@ref), [`kneadingfractionanimation`](@ref).
 """
-function kneadingfractionplot!(ax, denominator::Integer; degree::Integer=2, maxrings::Integer=15,
+function kneadingfractionplot!(ax, denominator::Integer; degree::Integer=2,
+        maxrings::Union{Integer, Nothing}=15,
         colors=nothing, starcolor=:black, overlap::Real=0.03, arcstep::Real=0.05)
     polygons, symbols = _fractionspokes(denominator, degree, maxrings, arcstep, overlap)
     letters = _wedgecolors(degree, colors)
@@ -391,11 +401,11 @@ function kneadingfractionplot!(ax, denominator::Integer; degree::Integer=2, maxr
     return ax
 end
 
-function _fractionaxis(position, maxrings)
+function _fractionaxis(position, radius)
     ax = Axis(position; aspect=DataAspect())
     hidedecorations!(ax)
     hidespines!(ax)
-    r = 1.02 * maxrings
+    r = 1.02 * radius
     limits!(ax, -r, r, -r, r)
     return ax
 end
@@ -408,12 +418,15 @@ end
 ```julia
 fig, ax = kneadingfractionplot(101)
 fig, ax = kneadingfractionplot(101; degree=3)
+fig, ax = kneadingfractionplot(101; maxrings=nothing)   # no cap; radius = longest orbit
 ```
 """
-function kneadingfractionplot(denominator::Integer; size=(600, 600), maxrings::Integer=15, kwargs...)
+function kneadingfractionplot(denominator::Integer; size=(600, 600), degree::Integer=2,
+        maxrings::Union{Integer, Nothing}=15, kwargs...)
+    radius = maxrings === nothing ? _longestorbit(denominator, degree) : maxrings
     fig = Figure(size=size)
-    ax = _fractionaxis(fig[1, 1], maxrings)
-    kneadingfractionplot!(ax, denominator; maxrings=maxrings, kwargs...)
+    ax = _fractionaxis(fig[1, 1], radius)
+    kneadingfractionplot!(ax, denominator; degree=degree, maxrings=maxrings, kwargs...)
     return fig, ax
 end
 
@@ -424,7 +437,8 @@ end
 Record [`kneadingfractionplot`](@ref) for each denominator in `denominators` to `filename`
 (a `.gif`, `.mp4`, … as supported by `Makie.record`; needs a backend such as CairoMakie).
 With `boomerang`, the denominators are played forwards and then backwards, as the old Python
-gifs did. Frames are `size .* px_per_unit` pixels (CairoMakie's own default of 2 makes gifs four
+gifs did. With `maxrings = nothing` no spoke is cut short, and the radius is the longest orbit
+among all the denominators, the same in every frame. Frames are `size .* px_per_unit` pixels (CairoMakie's own default of 2 makes gifs four
 times larger). The other keyword arguments go to [`kneadingfractionplot!`](@ref). Returns
 `filename`.
 
@@ -435,13 +449,15 @@ kneadingfractionanimation("kneading3.gif", 1:200; degree=3)
 ```
 """
 function kneadingfractionanimation(filename, denominators=1:310; framerate::Integer=10,
-        boomerang::Bool=true, size=(600, 600), px_per_unit::Real=1, maxrings::Integer=15, kwargs...)
+        boomerang::Bool=true, size=(600, 600), px_per_unit::Real=1, degree::Integer=2,
+        maxrings::Union{Integer, Nothing}=15, kwargs...)
     frames = boomerang ? vcat(collect(denominators), reverse(collect(denominators))) : collect(denominators)
     fig = Figure(size=size)
-    ax = _fractionaxis(fig[1, 1], maxrings)
+    radius = maxrings === nothing ? _longestorbit(denominators, degree) : maxrings
+    ax = _fractionaxis(fig[1, 1], radius)
     record(fig, filename, frames; framerate=framerate, px_per_unit=px_per_unit) do q
         empty!(ax)
-        kneadingfractionplot!(ax, q; maxrings=maxrings, kwargs...)
+        kneadingfractionplot!(ax, q; degree=degree, maxrings=maxrings, kwargs...)
     end
     return filename
 end

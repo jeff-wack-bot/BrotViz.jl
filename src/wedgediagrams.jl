@@ -419,12 +419,14 @@ end
 
 """
     kneadingfractionanimation(filename, denominators=1:310; framerate=10, boomerang=true,
-                              size=(600, 600), kwargs...)
+                              size=(600, 600), px_per_unit=1, kwargs...)
 
 Record [`kneadingfractionplot`](@ref) for each denominator in `denominators` to `filename`
 (a `.gif`, `.mp4`, … as supported by `Makie.record`; needs a backend such as CairoMakie).
 With `boomerang`, the denominators are played forwards and then backwards, as the old Python
-gifs did. The other keyword arguments go to [`kneadingfractionplot!`](@ref). Returns `filename`.
+gifs did. Frames are `size .* px_per_unit` pixels (CairoMakie's own default of 2 makes gifs four
+times larger). The other keyword arguments go to [`kneadingfractionplot!`](@ref). Returns
+`filename`.
 
 ```julia
 using CairoMakie
@@ -433,11 +435,11 @@ kneadingfractionanimation("kneading3.gif", 1:200; degree=3)
 ```
 """
 function kneadingfractionanimation(filename, denominators=1:310; framerate::Integer=10,
-        boomerang::Bool=true, size=(600, 600), maxrings::Integer=15, kwargs...)
+        boomerang::Bool=true, size=(600, 600), px_per_unit::Real=1, maxrings::Integer=15, kwargs...)
     frames = boomerang ? vcat(collect(denominators), reverse(collect(denominators))) : collect(denominators)
     fig = Figure(size=size)
     ax = _fractionaxis(fig[1, 1], maxrings)
-    record(fig, filename, frames; framerate=framerate) do q
+    record(fig, filename, frames; framerate=framerate, px_per_unit=px_per_unit) do q
         empty!(ax)
         kneadingfractionplot!(ax, q; maxrings=maxrings, kwargs...)
     end

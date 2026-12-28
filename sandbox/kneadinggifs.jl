@@ -8,8 +8,8 @@ outdir = get(ARGS, 1, joinpath(@__DIR__, "output"))
 mkpath(outdir)
 
 # kneading1to311_100.gif: degree 2, denominators 1 to 310, 100 ms per frame
-kneadingfractionanimation(joinpath(outdir, "kneading_degree2_1to310.gif"), 1:310; size=(800, 800))
+kneadingfractionanimation(joinpath(outdir, "kneading_degree2_1to310.gif"), 1:310; size=(1000, 1000))
 
 # the higher degree versions (kneading.py had `degree = 4`)
-kneadingfractionanimation(joinpath(outdir, "kneading_degree3_1to200.gif"), 1:200; degree=3, size=(800, 800))
-kneadingfractionanimation(joinpath(outdir, "kneading_degree4_1to200.gif"), 1:200; degree=4, size=(800, 800))
+kneadingfractionanimation(joinpath(outdir, "kneading_degree3_1to200.gif"), 1:200; degree=3, size=(1000, 1000))
+kneadingfractionanimation(joinpath(outdir, "kneading_degree4_1to200.gif"), 1:200; degree=4, size=(1000, 1000))

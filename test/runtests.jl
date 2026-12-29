@@ -1,6 +1,7 @@
 using BrotViz
 using Test
-using Mandelbrot: parameter, orbit, BinaryExpansion
+using Mandelbrot: parameter, orbit, double, BinaryExpansion
+import Mandelbrot
 
 using BrotViz: EscapeTimeProblem, escapetime, escape, triangulable, halton,
                banddisagreement, rawdisagreement
@@ -582,7 +583,7 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
 
         @testset "periodic ray at $θ approaches the root of the spider's component" for θ in
                 (1//3, 2//3, 1//7, 2//7, 3//7, 4//7, 1//15, 4//15, 19//127)
-            root = componentroot(parameter(θ, 1000), orbit(θ).period)
+            root = componentroot(parameter(θ, 1000), orbit(double, θ).period)
             dist = [abs(parameterray(θ; depth)[end] - root) for depth in (20, 30, 40, 50)]
             @test issorted(dist; rev = true)
             @test dist[end] < 0.1
@@ -664,6 +665,16 @@ using BrotViz: smoothcount, value, build_mesh, planefit_prediction,
                 n, z = escapetime(EscapeTimeProblem(c, z -> z * z + c, escape(R^2), 500))
                 @test BrotViz.assignbinary((n, z)) == 1 - Int(digits[n])
             end
+        end
+    end
+
+    @testset "tree node classes" begin
+        # every vertex gets a class: the critical point is :sn, the others start with A or B
+        for θ in (1 // 7, 19 // 127, 3 // 15)
+            H = Mandelbrot.OrientedHubbardTree(θ)
+            classes = BrotViz.classify_nodes(collect(keys(H.adj)), H)
+            @test !any(isnothing, classes)
+            @test count(==(:sn), classes) == 1
         end
     end
 end

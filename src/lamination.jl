@@ -40,6 +40,10 @@ function show_lamination(alpha)
     return f
 end
 
+function critical_leaf(theta)
+    return Leaf(theta / (2 // 1), ((theta + 1 // 1) / (2 // 1)) % (1 // 1))
+end
+
 function periodiclamination(alpha::Rational)
     beta = conjugate(alpha)
 

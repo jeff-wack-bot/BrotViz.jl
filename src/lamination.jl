@@ -20,17 +20,6 @@ function plot_leaf!(ax, leaf::Leaf, color = "black")
     end
 end
 
-# Proposition II.4.5, page 69
-function saturation(alpha)
-    leaves = [[Leaf(alpha / 2, alpha / 2 + 1 // 2)]]
-    for j in 1:9
-        children = copy(leaves[end])
-        parents = vcat([pre_images(leaf, alpha) for leaf in children]...)
-        push!(leaves, parents)
-    end
-    return leaves
-end
-
 function show_lamination(alpha)
     f = Figure()
     ax = Axis(f[1, 1], aspect = 1)
@@ -80,4 +69,3 @@ function periodiclamination(alpha::Rational)
 
     return f
 end
-
